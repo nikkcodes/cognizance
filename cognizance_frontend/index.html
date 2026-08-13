@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cognizance — Skill Retention & Decay Detection</title>
+    <meta name="description"
+        content="Cognizance is an intelligent AI-driven platform that monitors skill retention, detects decay early, and recommends personalized micro-revisions." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+    <script>
+        const session = JSON.parse(localStorage.getItem('cognizance_session') || '{}');
+        if (!session.loggedIn) { window.location.href = 'login.html'; }
+    </script>
+
+    <!-- ======== SIDEBAR ======== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-logo">
+            <div class="logo-icon">🧠</div>
+            <span class="logo-text">Cognizance</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="#" class="nav-item active" data-page="dashboard" onclick="showPage('dashboard',this)">
+                <span class="nav-icon">📊</span><span>Dashboard</span>
+            </a>
+            <a href="#" class="nav-item" data-page="skills" onclick="showPage('skills',this)">
+                <span class="nav-icon">🎯</span><span>My Skills</span>
+            </a>
+            <a href="#" class="nav-item" data-page="learn" onclick="showPage('learn',this)">
+                <span class="nav-icon">📖</span><span>Learn</span>
+            </a>
+            <a href="#" class="nav-item" data-page="practice" onclick="showPage('practice',this)">
+                <span class="nav-icon">📝</span><span>Quiz</span>
+            </a>
+            <a href="#" class="nav-item" data-page="analytics" onclick="showPage('analytics',this)">
+                <span class="nav-icon">📈</span><span>Analytics</span>
+            </a>
+            <a href="#" class="nav-item" data-page="recommendations" onclick="showPage('recommendations',this)">
+                <span class="nav-icon">💡</span><span>Recommendations</span>
+            </a>
+            <a href="#" class="nav-item" data-page="notifications" onclick="showPage('notifications',this)">
+                <span class="nav-icon">🔔</span><span>Alerts</span>
+                <span class="badge" id="alertBadge">0</span>
+            </a>
+        </nav>
+        <div class="sidebar-user">
+            <div class="user-avatar" id="userAvatar">U</div>
+            <div class="user-info">
+                <div class="user-name" id="userName">User</div>
+                <div class="user-role">Learner</div>
+            </div>
+            <button class="btn-logout" id="logoutBtn" onclick="logout()" title="Logout">🚪</button>
+        </div>
+    </aside>
+
+    <!-- ======== MAIN CONTENT ======== -->
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="topbar-left">
+                <h1 class="page-title" id="pageTitle">Dashboard</h1>
+                <p class="page-subtitle" id="pageSubtitle">Monitor your skill health in real-time</p>
+            </div>
+            <div class="topbar-right">
+                <div class="search-box">
+                    <span>🔍</span>
+                    <input type="text" placeholder="Search skills..." id="searchInput" oninput="filterSkills()" />
+                </div>
+                <button class="btn-primary" onclick="openAddSkillModal()">+ Add Skill</button>
+            </div>
+        </header>
+
+        <!-- ====== DASHBOARD ====== -->
+        <section class="page active" id="page-dashboard">
+            <div class="stats-grid">
+                <div class="stat-card green">
+                    <div class="stat-icon">🎯</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="totalSkills">0</div>
+                        <div class="stat-label">Total Skills</div>
+                    </div>
+                    <div class="stat-trend" id="skillsTrend">Add skills</div>
+                </div>
+                <div class="stat-card blue">
+                    <div class="stat-icon">💪</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="avgRetention">0</div>
+                        <div class="stat-label">Avg Retention</div>
+                    </div>
+                    <div class="stat-trend" id="retentionTrend">—</div>
+                </div>
+                <div class="stat-card red">
+                    <div class="stat-icon">⚠️</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="highRiskCount">0</div>
+                        <div class="stat-label">High Risk</div>
+                    </div>
+                    <div class="stat-trend">Needs attention</div>
+                </div>
+                <div class="stat-card purple">
+                    <div class="stat-icon">🔥</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="streakDays">0</div>
+                        <div class="stat-label">Day Streak</div>
+                    </div>
+                    <div class="stat-trend">Keep it up!</div>
+                </div>
+            </div>
+            <div class="dashboard-grid">
+                <div class="card skill-health-card">
+                    <div class="card-header">
+                        <h2>Skill Health Overview</h2><span class="card-tag">Live</span>
+                    </div>
+                    <div class="skill-list" id="skillHealthList"></div>
+                </div>
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <h2>Retention Trends</h2><select class="select-sm" onchange="updateChart(this.value)">
+                            <option value="7">Last 7 days</option>
+                            <option value="30">Last 30 days</option>
+                        </select>
+                    </div><canvas id="retentionChart" width="400" height="220"></canvas>
+                </div>
+            </div>
+            <div class="dashboard-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>⚠️ Decay Risk Monitor</h2>
+                    </div>
+                    <div id="decayRiskList"></div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2>⚡ Quick Actions</h2>
+                    </div>
+                    <div class="quick-practice-list" id="quickPracticeList"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====== SKILLS ====== -->
+        <section class="page" id="page-skills">
+            <div class="skills-toolbar">
+                <div class="filter-tabs">
+                    <button class="filter-tab active" onclick="filterByRisk('all',this)">All</button>
+                    <button class="filter-tab" onclick="filterByRisk('low',this)">✅ Low Risk</button>
+                    <button class="filter-tab" onclick="filterByRisk('medium',this)">⚠️ Medium</button>
+                    <button class="filter-tab" onclick="filterByRisk('high',this)">🔴 High Risk</button>
+                </div>
+            </div>
+            <div class="skills-grid" id="skillsGrid"></div>
+        </section>
+
+        <!-- ====== LEARN (Flashcards) ====== -->
+        <section class="page" id="page-learn">
+            <div class="learn-container">
+                <!-- Skill Selector -->
+                <div class="card" id="learnSetup">
+                    <div class="practice-header">
+                        <h2>📖 Study & Learn</h2>
+                        <p>Review flashcards to build your knowledge before taking a quiz</p>
+                    </div>
+                    <div class="form-group">
+                        <label>Select Skill to Study</label>
+                        <select id="learnSkillSelect" class="form-control" onchange="loadLearnPreview()">
+                            <option value="">-- Choose a skill --</option>
+                        </select>
+                    </div>
+                    <div id="learnPreview" style="display:none;"></div>
+                    <button class="btn-primary btn-lg" onclick="startFlashcards()">📚 Start Flashcards</button>
+                </div>
+
+                <!-- Flashcard View -->
+                <div class="card" id="flashcardView" style="display:none;">
+                    <div class="quiz-top-bar">
+                        <div class="quiz-progress-info"><span id="flashSkillName">Skill</span><span class="quiz-counter"
+                                id="flashCounter">1/10</span></div>
+                        <button class="btn-secondary" onclick="exitFlashcards()"
+                            style="padding:6px 12px;font-size:12px">✕ Exit</button>
+                    </div>
+                    <div class="quiz-progress-bar">
+                        <div class="quiz-progress-fill" id="flashProgressFill" style="width:0%"></div>
+                    </div>
+                    <div class="flashcard-wrapper">
+                        <div class="flashcard" id="flashcard" onclick="flipCard()">
+                            <div class="flashcard-inner" id="flashcardInner">
+                                <div class="flashcard-front">
+                                    <div class="flash-label">QUESTION</div>
+                                    <div id="flashFront">Loading...</div>
+                                </div>
+                                <div class="flashcard-back">
+                                    <div class="flash-label">ANSWER</div>
+                                    <div id="flashBack">Loading...</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flash-hint">👆 Click card to flip</div>
+                    </div>
+                    <div class="flash-nav">
+                        <button class="btn-secondary" id="flashPrevBtn" onclick="prevFlashcard()">← Previous</button>
+                        <div class="flash-confidence">
+                            <button class="conf-btn conf-hard" onclick="rateFlashcard('hard')">😰 Hard</button>
+                            <button class="conf-btn conf-ok" onclick="rateFlashcard('ok')">🤔 OK</button>
+                            <button class="conf-btn conf-easy" onclick="rateFlashcard('easy')">😊 Easy</button>
+                        </div>
+                        <button class="btn-primary" id="flashNextBtn" onclick="nextFlashcard()">Next →</button>
+                    </div>
+                </div>
+
+                <!-- Flashcard Complete -->
+                <div class="card result-card" id="flashResult" style="display:none;">
+                    <div class="result-icon">📚</div>
+                    <h2 class="result-title">Study Session Complete!</h2>
+                    <p class="result-subtitle" id="flashResultSub"></p>
+                    <div class="result-stats" id="flashResultStats"></div>
+                    <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+                        <button class="btn-secondary" onclick="exitFlashcards()">Back to Learn</button>
+                        <button class="btn-primary" onclick="goToQuizFromLearn()">Take Quiz Now →</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====== QUIZ ====== -->
+        <section class="page" id="page-practice">
+            <div class="practice-container">
+                <div class="card practice-card" id="quizSetup">
+                    <div class="practice-header">
+                        <h2>📝 Practice Quiz</h2>
+                        <p>Test your knowledge — results update your retention score automatically</p>
+                    </div>
+                    <div class="form-group"><label>Select Skill</label>
+                        <select id="practiceSkillSelect" class="form-control" onchange="loadQuizSkillInfo()">
+                            <option value="">-- Choose a skill --</option>
+                        </select>
+                    </div>
+                    <div class="skill-preview" id="skillPreview" style="display:none;"></div>
+                    <div id="studyFirstBanner" style="display:none;"></div>
+                    <div class="form-group"><label>Number of Questions</label>
+                        <div class="quiz-count-btns"><button class="quiz-count-btn active"
+                                onclick="setQuizCount(5,this)">5</button><button class="quiz-count-btn"
+                                onclick="setQuizCount(10,this)">10</button><button class="quiz-count-btn"
+                                onclick="setQuizCount(15,this)">15</button></div>
+                    </div>
+                    <button class="btn-primary btn-lg" id="startQuizBtn" onclick="startQuiz()">🚀 Start Quiz</button>
+                </div>
+                <div class="card quiz-card" id="quizCard" style="display:none;">
+                    <div class="quiz-top-bar">
+                        <div class="quiz-progress-info"><span id="quizSkillName">Skill</span><span class="quiz-counter"
+                                id="quizCounter">Q 1/5</span></div>
+                        <div class="quiz-timer" id="quizTimer">⏱ 0:00</div>
+                    </div>
+                    <div class="quiz-progress-bar">
+                        <div class="quiz-progress-fill" id="quizProgressFill" style="width:0%"></div>
+                    </div>
+                    <div class="quiz-question" id="quizQuestion">Loading...</div>
+                    <div class="quiz-options" id="quizOptions"></div>
+                    <div class="quiz-feedback" id="quizFeedback" style="display:none;"></div>
+                    <div class="quiz-nav"><button class="btn-secondary" onclick="skipQuestion()">Skip →</button><button
+                            class="btn-primary" id="nextQuizBtn" onclick="nextQuestion()" style="display:none;">Next
+                            Question →</button></div>
+                </div>
+                <div class="card result-card" id="resultCard" style="display:none;">
+                    <div class="result-icon" id="resultIcon">🎉</div>
+                    <h2 class="result-title" id="resultTitle">Quiz Complete!</h2>
+                    <p class="result-subtitle" id="resultSubtitle"></p>
+                    <div class="retention-meter">
+                        <div class="meter-label">New Retention Score</div>
+                        <div class="meter-bar">
+                            <div class="meter-fill" id="meterFill"></div>
+                        </div>
+                        <div class="meter-value" id="meterValue"></div>
+                    </div>
+                    <div class="result-stats" id="resultStats"></div>
+                    <div class="quiz-review" id="quizReview"></div>
+                    <button class="btn-primary" onclick="resetPractice()" style="margin-top:16px;">Take Another
+                        Quiz</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====== ANALYTICS ====== -->
+        <section class="page" id="page-analytics">
+            <div class="analytics-grid">
+                <div class="card analytics-chart-card">
+                    <div class="card-header">
+                        <h2>📊 Retention Score History</h2>
+                    </div><canvas id="analyticsChart" width="600" height="280"></canvas>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2>🧮 Decay Formula</h2>
+                    </div>
+                    <div class="formula-box">
+                        <div class="formula-title">Retention Score Calculation</div>
+                        <div class="formula">R = w₁(Recency) + w₂(Frequency) + w₃(Accuracy) − w₄(Error Growth) −
+                            w₅(Response Drift)</div>
+                        <div class="formula-weights">
+                            <div class="weight-item"><span class="wt">w₁ = 0.30</span> Recency</div>
+                            <div class="weight-item"><span class="wt">w₂ = 0.25</span> Frequency</div>
+                            <div class="weight-item"><span class="wt">w₃ = 0.25</span> Accuracy</div>
+                            <div class="weight-item"><span class="wt">w₄ = 0.10</span> Error Growth</div>
+                            <div class="weight-item"><span class="wt">w₅ = 0.10</span> Response Drift</div>
+                        </div>
+                    </div>
+                    <div class="risk-table">
+                        <div class="risk-row header-row"><span>Risk</span><span>Score</span><span>Action</span></div>
+                        <div class="risk-row low"><span>✅ Low</span><span>70–100</span><span>Maintain</span></div>
+                        <div class="risk-row medium"><span>⚠️ Med</span><span>50–69</span><span>Revise</span></div>
+                        <div class="risk-row high"><span>🔴 High</span><span>0–49</span><span>Urgent</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="analytics-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>📅 Practice Heatmap</h2>
+                    </div>
+                    <div class="heatmap" id="heatmap"></div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2>🏆 Performance Breakdown</h2>
+                    </div><canvas id="radarChart" width="300" height="280"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====== RECOMMENDATIONS ====== -->
+        <section class="page" id="page-recommendations">
+            <div class="recommendations-header">
+                <div class="ai-badge">🤖 AI-Powered Recommendations</div>
+                <p>Personalized revision plan based on your retention scores & decay patterns</p>
+            </div>
+            <div class="rec-grid" id="recGrid"></div>
+            <div class="card micro-tasks-card">
+                <div class="card-header">
+                    <h2>⚡ Micro-Practice Tasks</h2><span class="card-tag">Auto-generated</span>
+                </div>
+                <div class="micro-tasks" id="microTasks"></div>
+            </div>
+        </section>
+
+        <!-- ====== NOTIFICATIONS ====== -->
+        <section class="page" id="page-notifications">
+            <div class="notifications-list" id="notificationsList"></div>
+            <div class="card notif-settings">
+                <div class="card-header">
+                    <h2>⚙️ Notification Preferences</h2>
+                </div>
+                <div class="pref-list">
+                    <div class="pref-item">
+                        <div><strong>High Decay Alerts</strong><br /><small>Notify when skill reaches high risk</small>
+                        </div><label class="toggle"><input type="checkbox" checked /><span
+                                class="slider-toggle"></span></label>
+                    </div>
+                    <div class="pref-item">
+                        <div><strong>Daily Reminders</strong><br /><small>Remind to practice daily</small></div><label
+                            class="toggle"><input type="checkbox" checked /><span class="slider-toggle"></span></label>
+                    </div>
+                    <div class="pref-item">
+                        <div><strong>Weekly Report</strong><br /><small>Weekly skill health summary</small></div><label
+                            class="toggle"><input type="checkbox" /><span class="slider-toggle"></span></label>
+                    </div>
+                    <div class="pref-item">
+                        <div><strong>Micro-Practice Nudges</strong><br /><small>Quick task suggestions</small></div>
+                        <label class="toggle"><input type="checkbox" checked /><span
+                                class="slider-toggle"></span></label>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ======== ADD SKILL MODAL ======== -->
+    <div class="modal-overlay" id="addSkillModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>➕ Add New Skill</h2><button class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><label>Choose from Popular Skills</label>
+                    <div class="preset-grid" id="presetGrid"></div>
+                </div>
+                <div class="divider-or"><span>or add custom</span></div>
+                <div class="form-group"><label>Custom Skill Name</label>
+                    <input type="text" id="newSkillName" class="form-control"
+                        placeholder="e.g., Docker, AWS, Figma..." />
+                </div>
+                <div class="form-group"><label>Category</label>
+                    <select id="newSkillCategory" class="form-control">
+                        <option>Programming</option>
+                        <option>Data Science</option>
+                        <option>Design</option>
+                        <option>Language</option>
+                        <option>Mathematics</option>
+                        <option>Other</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>Initial Proficiency (%)</label>
+                    <input type="range" id="initialProficiency" min="0" max="100" value="0"
+                        oninput="updateSliderVal('prof',this.value)" />
+                    <div class="slider-val"><span id="profVal">0</span>%<span id="profHint"
+                            style="margin-left:12px;color:var(--accent-orange);font-size:12px;">💡 Start at 0% — study
+                            flashcards first, then quiz!</span></div>
+                </div>
+            </div>
+            <div class="modal-footer"><button class="btn-secondary" onclick="closeModal()">Cancel</button><button
+                    class="btn-primary" onclick="addSkill()">Add Skill</button></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="content.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
